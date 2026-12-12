@@ -27,7 +27,7 @@ La interfaz podrá ofrecer distintos entornos visuales —centro de mando terres
 
 ## Estado
 
-Fase inicial: definición técnica y construcción de una base funcional verificable. No se considera estable ninguna versión hasta superar pruebas de instalación, ejecución, actualización y recuperación.
+Primera aplicación WPF en construcción: panel de estado con lecturas locales de CPU, RAM y unidad C:, accesos a herramientas nativas de Windows y compilación automatizada para Windows x64. Versión preliminar; pendiente de validar mediante compilación y pruebas en equipos reales. No se considera estable ninguna versión hasta superar pruebas de instalación, ejecución, actualización y recuperación.
 
 ## Idioma
 
