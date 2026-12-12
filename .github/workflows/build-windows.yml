@@ -11,18 +11,20 @@ jobs:
     steps:
       - name: Obtener código
         uses: actions/checkout@v4
+        with:
+          path: source
       - name: Configurar .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
       - name: Restaurar dependencias
-        run: dotnet restore src/Nexo.Windows/Nexo.Windows.csproj
+        run: dotnet restore source/src/Nexo.Windows/Nexo.Windows.csproj
       - name: Compilar y publicar
-        run: dotnet publish src/Nexo.Windows/Nexo.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/NEXO-Windows
+        run: dotnet publish src/Nexo.Windows/Nexo.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o source/artifacts/NEXO-Windows
       - name: Subir ejecutable
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-Windows-prueba
-          path: artifacts/NEXO-Windows/
+          path: source/artifacts/NEXO-Windows/
           if-no-files-found: error
           retention-days: 30
