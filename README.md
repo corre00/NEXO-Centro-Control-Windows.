@@ -1,41 +1,26 @@
 # NEXO Windows — Centro de Control
 
-NEXO es una aplicación independiente para Windows 11 que reúne herramientas, supervisión del equipo y accesos del sistema en una interfaz de centro de control tecnológico.
+NEXO es un centro de control visual residente en el escritorio de Windows 11. Tendrá escenarios gráficos intercambiables y controles interactivos propios que muestran información y permiten actuar sobre el equipo desde módulos NEXO.
 
-## Principios
+## Qué queremos construir
+- Un entorno visual propio: estación espacial, centro de mando terrestre, laboratorio tecnológico y más.
+- Controles reales integrados en cada escenario, no botones dibujados dentro de una imagen.
+- Monitorización propia de CPU, RAM, almacenamiento, red y hardware disponible.
+- Módulos funcionales NEXO; no simples accesos a Administrador de tareas o Configuración.
+- Proceso residente, icono de notificación, ocultar/mostrar y cierre controlado.
+- Instalador y desinstalador; volver a abrir NEXO nunca debe exigir reinstalarlo.
 
-- Proyecto nuevo e independiente.
-- Código, arquitectura, interfaz y recursos propios.
-- Interfaz íntegramente en español de España.
-- Integración con Windows mediante mecanismos oficiales y documentados.
-- Prioridad: estabilidad, rendimiento, seguridad y mantenimiento.
-- Sin inyección de DLL ni modificaciones de Explorer.
-- Las acciones deben ser transparentes, seguras y reversibles.
+## Límites técnicos
+- Aplicación independiente, sin modificar Explorer.
+- Sin inyección de DLL, hooks ni sustitución del shell.
+- Integración mediante ventanas propias y APIs documentadas de Windows.
+- Permisos mínimos, acciones sensibles confirmadas y operaciones reversibles.
+- Interfaz en español de España.
 
-## Experiencia de uso
+## Estado real
+La primera ventana WPF es una prueba técnica, no el producto NEXO. Demuestra lecturas básicas del equipo y compilación, pero sus accesos directos a herramientas de Windows no cumplen el objetivo. No se debe distribuir como versión funcional.
 
-La interfaz podrá ofrecer distintos entornos visuales —centro de mando terrestre, estación espacial o laboratorio tecnológico— mediante fondos originales y componentes interactivos reales superpuestos. Los fondos serán únicamente escenarios visuales: los controles funcionales serán elementos de interfaz independientes.
-
-## Alcance inicial
-
-1. Aplicación de escritorio para Windows 11.
-2. Panel principal de centro de control.
-3. Información del sistema y estado del equipo.
-4. Accesos a herramientas y funciones nativas de Windows.
-5. Sistema modular para incorporar nuevas funciones sin comprometer el núcleo.
-6. Configuración de apariencia y escenarios visuales.
-
-## Estado
-
-Primera aplicación WPF en construcción: panel de estado con lecturas locales de CPU, RAM y unidad C:, accesos a herramientas nativas de Windows y compilación automatizada para Windows x64. Versión preliminar; pendiente de validar mediante compilación y pruebas en equipos reales. No se considera estable ninguna versión hasta superar pruebas de instalación, ejecución, actualización y recuperación.
-
-## Idioma
-
-Español de España.
-
-
-Primera iteración de interfaz y monitorización publicada. Compilación automatizada en validación.
-
-Compilación reconfigurada para evitar la limitación del runner Windows con el nombre actual del repositorio.
-
-Compilación cruzada: restauración y publicación configuradas para Windows x64.
+## Documentación
+- [Definición funcional](docs/DEFINICION-FUNCIONAL.md)
+- [Arquitectura objetivo](docs/ARQUITECTURA.md)
+- [Hoja de ruta](docs/HOJA-DE-RUTA.md)
