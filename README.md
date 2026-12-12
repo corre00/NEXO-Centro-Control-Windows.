@@ -37,3 +37,5 @@ Español de España.
 Primera iteración de interfaz y monitorización publicada. Compilación automatizada en validación.
 
 Compilación reconfigurada para evitar la limitación del runner Windows con el nombre actual del repositorio.
+
+Compilación cruzada: restauración y publicación configuradas para Windows x64.
