@@ -18,7 +18,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Restaurar dependencias
-        run: dotnet restore source/src/Nexo.Windows/Nexo.Windows.csproj
+        run: dotnet restore source/src/Nexo.Windows/Nexo.Windows.csproj -p:EnableWindowsTargeting=true
       - name: Compilar y publicar
         run: dotnet publish source/src/Nexo.Windows/Nexo.Windows.csproj -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o source/artifacts/NEXO-Windows
       - name: Subir ejecutable
