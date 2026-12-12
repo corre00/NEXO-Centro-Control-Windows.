@@ -32,3 +32,6 @@ Primera aplicación WPF en construcción: panel de estado con lecturas locales d
 ## Idioma
 
 Español de España.
+
+
+Primera iteración de interfaz y monitorización publicada. Compilación automatizada en validación.
