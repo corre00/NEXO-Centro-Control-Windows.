@@ -2,9 +2,6 @@ name: Compilar NEXO Windows
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'src/**'
-      - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 permissions:
   contents: read
