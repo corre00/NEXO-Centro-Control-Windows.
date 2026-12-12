@@ -1,0 +1,31 @@
+name: Compilar NEXO Windows
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restaurar dependencias
+        run: dotnet restore src/Nexo.Windows/Nexo.Windows.csproj
+      - name: Compilar y publicar
+        run: dotnet publish src/Nexo.Windows/Nexo.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/NEXO-Windows
+      - name: Subir ejecutable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-Windows-prueba
+          path: artifacts/NEXO-Windows/
+          if-no-files-found: error
+          retention-days: 30
