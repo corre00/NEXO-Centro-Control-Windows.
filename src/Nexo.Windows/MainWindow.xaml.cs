@@ -1,30 +1,43 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
+using Forms = System.Windows.Forms;
 
 namespace Nexo.Windows;
 
 public partial class MainWindow : Window
 {
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly Stopwatch _cpuWatch = Stopwatch.StartNew();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Forms.NotifyIcon _tray = new();
     private ulong _lastIdle, _lastKernel, _lastUser;
+    private bool _allowExit;
 
     public MainWindow()
     {
         InitializeComponent();
-        MachineName.Text = Environment.MachineName;
-        DeviceName.Text = Environment.MachineName;
-        ArchitectureText.Text = Environment.Is64BitOperatingSystem ? "64 bits" : "32 bits";
-        OsText.Text = $"{RuntimeInformation.OSDescription} · {RuntimeInformation.OSArchitecture}";
-        _timer.Tick += (_, _) => RefreshReadings();
-        Loaded += (_, _) => { RefreshReadings(); _timer.Start(); };
-        Closed += (_, _) => _timer.Stop();
+        MachineText.Text = Environment.MachineName.ToUpperInvariant();
+        OsInfo.Text = $"{RuntimeInformation.OSDescription}\nArquitectura: {RuntimeInformation.OSArchitecture}";
+        _tray.Icon = System.Drawing.SystemIcons.Application;
+        _tray.Text = "NEXO · Centro de Control";
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Mostrar NEXO", null, (_, _) => RestoreFromTray());
+        menu.Items.Add("Ocultar NEXO", null, (_, _) => HideToTray());
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Salir", null, (_, _) => ExitNexo());
+        _tray.ContextMenuStrip = menu;
+        _tray.DoubleClick += (_, _) => RestoreFromTray();
+        _tray.Visible = true;
+        _timer.Tick += (_, _) => RefreshData();
+        Loaded += (_, _) => { RefreshData(); _timer.Start(); };
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) HideToTray(); };
     }
 
-    private void RefreshReadings()
+    private void RefreshData()
     {
         ClockText.Text = DateTime.Now.ToString("HH:mm:ss");
         try
@@ -35,64 +48,115 @@ public partial class MainWindow : Window
                 if (_lastKernel != 0)
                 {
                     var total = (k - _lastKernel) + (u - _lastUser);
-                    var busy = total > (i - _lastIdle) ? total - (i - _lastIdle) : 0;
-                    var percent = total == 0 ? 0 : Math.Clamp(100.0 * busy / total, 0, 100);
-                    CpuBar.Value = percent; CpuText.Text = $"{percent:0}%";
+                    var idleDelta = i - _lastIdle;
+                    var percent = total == 0 ? 0 : Math.Clamp(100d * (total - Math.Min(total, idleDelta)) / total, 0, 100);
+                    CpuBar.Value = CpuDetailBar.Value = percent;
+                    CpuText.Text = CpuDetail.Text = $"{percent:0}%";
                 }
                 _lastIdle = i; _lastKernel = k; _lastUser = u;
             }
-
-            var memory = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
-            if (GlobalMemoryStatusEx(ref memory))
+            var mem = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+            if (GlobalMemoryStatusEx(ref mem))
             {
-                var used = memory.TotalPhysical == 0 ? 0 : 100.0 * (memory.TotalPhysical - memory.AvailablePhysical) / memory.TotalPhysical;
-                RamBar.Value = used; RamText.Text = $"{used:0}%";
+                var used = mem.TotalPhysical == 0 ? 0 : 100d * (mem.TotalPhysical - mem.AvailablePhysical) / mem.TotalPhysical;
+                RamBar.Value = RamDetailBar.Value = used;
+                RamText.Text = RamDetail.Text = $"{used:0}% · {FormatBytes(mem.TotalPhysical-mem.AvailablePhysical)} / {FormatBytes(mem.TotalPhysical)}";
             }
-
-            var drive = DriveInfo.GetDrives().FirstOrDefault(d => d.IsReady && d.Name.Equals("C:\\", StringComparison.OrdinalIgnoreCase));
-            if (drive is not null && drive.TotalSize > 0)
+            var drives = DriveInfo.GetDrives().Where(d => d.IsReady).ToArray();
+            var system = drives.FirstOrDefault(d => d.Name.Equals(Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase));
+            if (system != null && system.TotalSize > 0)
             {
-                var used = 100.0 * (drive.TotalSize - drive.TotalFreeSpace) / drive.TotalSize;
+                var used = 100d * (system.TotalSize - system.TotalFreeSpace) / system.TotalSize;
                 DiskBar.Value = used; DiskText.Text = $"{used:0}%";
             }
             var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
-            UptimeText.Text = $"{(int)uptime.TotalDays} d · {uptime.Hours:00}:{uptime.Minutes:00} h";
-            UpdateText.Text = $"Lectura local actualizada: {DateTime.Now:HH:mm:ss}";
-            StatusText.Text = "Monitorización activa. No se realizan cambios en Windows.";
+            UptimeInfo.Text = $"Tiempo encendido: {(int)uptime.TotalDays} días · {uptime.Hours:00}:{uptime.Minutes:00} h";
+            UpdateInfo.Text = $"Última lectura: {DateTime.Now:HH:mm:ss}";
+            StatusText.Text = "Monitorización local activa";
+            if (ProcessesPage.Visibility == Visibility.Visible) LoadProcesses();
+            if (StoragePage.Visibility == Visibility.Visible) LoadStorage();
+            if (NetworkPage.Visibility == Visibility.Visible) LoadNetwork();
         }
-        catch (Exception ex)
-        {
-            StatusText.Text = $"Lectura parcial: {ex.Message}";
-        }
+        catch (Exception ex) { StatusText.Text = $"Lectura parcial: {ex.Message}"; }
     }
 
+    private void LoadProcesses()
+    {
+        var rows = new List<ProcessRow>();
+        foreach (var p in Process.GetProcesses())
+        {
+            try { rows.Add(new ProcessRow(p.ProcessName, p.Id, Math.Round(p.WorkingSet64 / 1048576d, 1))); }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        ProcessGrid.ItemsSource = rows.OrderByDescending(x => x.MemoryMb).Take(100).ToList();
+    }
+
+    private void LoadStorage()
+    {
+        StorageGrid.ItemsSource = DriveInfo.GetDrives().Where(d => d.IsReady).Select(d => new StorageRow(d.Name, d.VolumeLabel, Math.Round(d.TotalSize/1e9,1), Math.Round(d.TotalFreeSpace/1e9,1), $"{100d*(d.TotalSize-d.TotalFreeSpace)/d.TotalSize:0}%")).ToList();
+    }
+
+    private void LoadNetwork()
+    {
+        NetworkGrid.ItemsSource = NetworkInterface.GetAllNetworkInterfaces().Select(n =>
+        {
+            var props = n.GetIPProperties();
+            var addresses = string.Join(", ", props.UnicastAddresses.Where(a => a.Address.AddressFamily is AddressFamily.InterNetwork or AddressFamily.InterNetworkV6).Select(a => a.Address.ToString()));
+            return new NetworkRow(n.Name, n.NetworkInterfaceType.ToString(), n.OperationalStatus.ToString(), n.Speed > 0 ? $"{n.Speed/1_000_000d:0} Mbps" : "—", addresses);
+        }).ToList();
+    }
+
+    private static string FormatBytes(ulong bytes) => bytes >= 1UL<<30 ? $"{bytes/(double)(1UL<<30):0.0} GB" : $"{bytes/(double)(1UL<<20):0} MB";
     private static ulong ToUInt64(FileTime time) => ((ulong)time.High << 32) | time.Low;
 
-    private static void Launch(string target, string? arguments = null)
+    private void SetPage(Grid page, string title, string subtitle)
     {
-        try { Process.Start(new ProcessStartInfo(target, arguments ?? "") { UseShellExecute = true }); }
-        catch (Exception ex) { MessageBox.Show($"No se pudo abrir la herramienta.\n{ex.Message}", "NEXO Windows", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        OverviewPage.Visibility = PerformancePage.Visibility = ProcessesPage.Visibility = StoragePage.Visibility = NetworkPage.Visibility = Visibility.Collapsed;
+        page.Visibility = Visibility.Visible; PageTitle.Text = title; PageSubtitle.Text = subtitle;
+        if (page == ProcessesPage) LoadProcesses();
+        if (page == StoragePage) LoadStorage();
+        if (page == NetworkPage) LoadNetwork();
+    }
+    private void ShowOverview(object sender, RoutedEventArgs e) => SetPage(OverviewPage, "CENTRO DE MANDO", "Supervisión local del equipo · Controles propios de NEXO");
+    private void ShowPerformance(object sender, RoutedEventArgs e) => SetPage(PerformancePage, "RENDIMIENTO", "Lecturas en tiempo real de CPU y memoria física");
+    private void ShowProcesses(object sender, RoutedEventArgs e) => SetPage(ProcessesPage, "PROCESOS", "Procesos visibles para la sesión · consulta de memoria en uso");
+    private void ShowStorage(object sender, RoutedEventArgs e) => SetPage(StoragePage, "ALMACENAMIENTO", "Unidades montadas, capacidad y espacio disponible");
+    private void ShowNetwork(object sender, RoutedEventArgs e) => SetPage(NetworkPage, "RED Y CONEXIONES", "Interfaces de red, estado y direcciones locales");
+
+    private void HideToTray()
+    {
+        Hide();
+        _tray.ShowBalloonTip(1200, "NEXO sigue activo", "Puedes recuperarlo desde el icono del área de notificación.", Forms.ToolTipIcon.Info);
+    }
+    private void RestoreFromTray()
+    {
+        Show(); WindowState = WindowState.Normal; Activate();
+    }
+    private void ExitNexo()
+    {
+        _allowExit = true; _timer.Stop(); _tray.Visible = false; _tray.Dispose(); Close();
+    }
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_allowExit) { e.Cancel = true; HideToTray(); }
     }
 
-    private void OpenTaskManager(object sender, RoutedEventArgs e) => Launch("taskmgr.exe");
-    private void OpenSettings(object sender, RoutedEventArgs e) => Launch("ms-settings:");
-    private void OpenDeviceManager(object sender, RoutedEventArgs e) => Launch("devmgmt.msc");
-    private void OpenServices(object sender, RoutedEventArgs e) => Launch("services.msc");
-    private void OpenNetwork(object sender, RoutedEventArgs e) => Launch("ms-settings:network-status");
-    private void OpenStorage(object sender, RoutedEventArgs e) => Launch("ms-settings:storagesense");
+    protected override void OnClosed(EventArgs e)
+    {
+        _timer.Stop(); _tray.Visible = false; _tray.Dispose(); base.OnClosed(e);
+    }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileTime { public uint Low; public uint High; }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-    private struct MemoryStatusEx
+    [StructLayout(LayoutKind.Sequential)] private struct FileTime { public uint Low; public uint High; }
+    [StructLayout(LayoutKind.Sequential)] private struct MemoryStatusEx
     {
         public uint Length, MemoryLoad;
         public ulong TotalPhysical, AvailablePhysical, TotalPageFile, AvailablePageFile, TotalVirtual, AvailableVirtual, AvailableExtendedVirtual;
     }
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user);
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
+    private sealed record ProcessRow(string Name, int Id, double MemoryMb);
+    private sealed record StorageRow(string Name, string Label, double TotalGb, double FreeGb, string Used);
+    private sealed record NetworkRow(string Name, string Type, string Status, string Speed, string Addresses);
 }
