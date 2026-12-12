@@ -20,7 +20,7 @@ jobs:
       - name: Restaurar dependencias
         run: dotnet restore source/src/Nexo.Windows/Nexo.Windows.csproj
       - name: Compilar y publicar
-        run: dotnet publish src/Nexo.Windows/Nexo.Windows.csproj -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o source/artifacts/NEXO-Windows
+        run: dotnet publish source/src/Nexo.Windows/Nexo.Windows.csproj -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o source/artifacts/NEXO-Windows
       - name: Subir ejecutable
         uses: actions/upload-artifact@v4
         with:
