@@ -124,6 +124,8 @@ public partial class MainWindow : Window
     private void ShowStorage(object sender, RoutedEventArgs e) => SetPage(StoragePage, "ALMACENAMIENTO", "Unidades montadas, capacidad y espacio disponible");
     private void ShowNetwork(object sender, RoutedEventArgs e) => SetPage(NetworkPage, "RED Y CONEXIONES", "Interfaces de red, estado y direcciones locales");
 
+    private void HideToTray(object sender, RoutedEventArgs e) => HideToTray();
+
     private void HideToTray()
     {
         Hide();
@@ -133,6 +135,8 @@ public partial class MainWindow : Window
     {
         Show(); WindowState = WindowState.Normal; Activate();
     }
+    private void ExitNexo(object sender, RoutedEventArgs e) => ExitNexo();
+
     private void ExitNexo()
     {
         if (_allowExit) return;
@@ -140,7 +144,7 @@ public partial class MainWindow : Window
         _allowExit = true;
         _timer.Stop();
         _tray.Visible = false;
-        Application.Current.Shutdown();
+        System.Windows.Application.Current.Shutdown();
     }
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
