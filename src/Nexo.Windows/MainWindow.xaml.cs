@@ -135,7 +135,12 @@ public partial class MainWindow : Window
     }
     private void ExitNexo()
     {
-        _allowExit = true; _timer.Stop(); _tray.Visible = false; _tray.Dispose(); Close();
+        if (_allowExit) return;
+
+        _allowExit = true;
+        _timer.Stop();
+        _tray.Visible = false;
+        Application.Current.Shutdown();
     }
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
