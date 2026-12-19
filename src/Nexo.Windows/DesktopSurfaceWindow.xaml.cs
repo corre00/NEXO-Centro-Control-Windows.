@@ -42,7 +42,7 @@ public partial class DesktopSurfaceWindow : Window
         var bounds = SystemParameters.WorkArea;
         SetWindowPos(hwnd, IntPtr.Zero, 0, 0, (int)SystemParameters.PrimaryScreenWidth, (int)SystemParameters.PrimaryScreenHeight, 0x0040);
     }
-    private void OpenPerformance(object sender, RoutedEventArgs e) => Application.Current.MainWindow?.Show();
+    private void OpenPerformance(object sender, RoutedEventArgs e) => System.Windows.Application.Current.MainWindow?.Show();
     private void OpenStorage(object sender, RoutedEventArgs e) => Application.Current.MainWindow?.Show();
     private void OpenNetwork(object sender, RoutedEventArgs e) => Application.Current.MainWindow?.Show();
 
